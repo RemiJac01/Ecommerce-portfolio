@@ -33,12 +33,7 @@ test("Login", async ({ page }) => {
   await page.goto("/login");
   const loginActions = new LoginPage(page);
   await loginActions.login(testUser.email, testUser.password);
-  await expect(page).toHaveURL("https://automationexercise.com/");
-  await expect(
-    page
-      .getByText(
-        "All QA engineers can use this website for automation practice and API testing either they are at beginner or advance level. This is for everybody to help them brush up their automation skills.",
-      )
-      .first(),
-  ).toBeVisible();
+  await expect(page).toHaveURL(/automationexercise\.com\/$/);
+  await expect(page.getByText(`Logged in as ${testUser.name}`)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Logout" })).toBeVisible();
 });
