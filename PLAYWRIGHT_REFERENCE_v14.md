@@ -1,4 +1,4 @@
-# Playwright Reference Guide (v13)
+# Playwright Reference Guide (v14)
 
 A plain-English reference for everything you learn as you go.
 
@@ -86,17 +86,11 @@ A plain-English reference for everything you learn as you go.
 - [Errors you will see](#errors-you-will-see)
 - [Common mistakes](#common-mistakes-to-watch-out-for)
 
-**Codegen**
-- [Codegen — the recorder, and its limits](#codegen--the-recorder-and-its-limits)
-
-**Using AI in your workflow**
-- [Using AI with Playwright (the five uses)](#using-ai-with-playwright-the-five-uses)
+**AI-assisted testing**
+- [Moved to AI_TESTING_REFERENCE.md](#ai-assisted-testing)
 
 **Terms / glossary**
 - [Glossary](#glossary)
-
-**AI testing awareness**
-- [AI testing terms (for interview awareness)](#ai-testing-terms-for-interview-awareness)
 
 ---
 
@@ -671,6 +665,7 @@ await expect(page).toHaveURL(/payment_done\/\d+/);
 | `\?` | a literal question mark (`?` is special in regex, so it's escaped) |
 | `\.` | a literal dot (`.` is special too) |
 | `i` (after closing slash) | case-insensitive flag — `/tshirt/i` matches Tshirt, TSHIRT, tshirt |
+| `$` | the text must **end** here — `/automationexercise\.com\/$/` matches the home page but not `/products` |
 
 **Examples:**
 ```javascript
@@ -1432,6 +1427,11 @@ That is the browser install step failing because a package server had a bad mome
 | `git push` | Sends commits to GitHub |
 | `git status` | Shows what changed |
 | `git log` | Shows commit history |
+| `git checkout -b name` | Creates a new branch and switches to it |
+| `git checkout main` | Switches back to the main branch |
+| `git merge name` | Copies a branch's commits into the branch you are on |
+| `git branch -d name` | Deletes a branch once merged |
+| `git add file` | Stages one file rather than everything |
 
 > Git only pushes what's currently in the files — it doesn't matter which tool wrote them. Uncommitted work all goes in one commit.
 
@@ -1497,60 +1497,9 @@ Something (usually a popup/overlay) is covering the element you're trying to cli
 
 ---
 
-## Codegen — the recorder, and its limits
+## AI-assisted testing
 
-`npx playwright codegen https://...` opens Playwright's **recorder**: a browser plus an Inspector window that writes test code automatically as you click and type on a real site.
-
-### What it's genuinely good for
-
-- **Discovering locators fast.** Its best use isn't writing whole tests — it's finding *how to target a tricky element*. Click the thing, see the locator it suggests, take just that.
-- **Exploring an unfamiliar app.** Clicking through with codegen running gives a fast rough map of selectors and flows on a codebase you don't know yet.
-
-### What it does NOT do well (the important part)
-
-- **It writes actions, not assertions.** Codegen records clicks, fills, and navigation — but almost never writes a single assertion. A test with no assertion isn't a test; it's a script that clicks things. The verification — the actual point — is entirely on you.
-- **It records one run as if it's the only possible run.** If a consent popup or ad appeared once while recording, it writes an *unconditional* click for it. On a run where that popup doesn't appear, that line times out and fails. It has no concept of "this only sometimes shows."
-- **It captures throwaway interactions.** It'll happily record you closing an ad (often inside a fragile iframe with an unstable name) — steps that won't reliably repeat.
-- **Its locators aren't always the most stable.** It may pick a role+name locator when a unique `id` or `data-qa` was available.
-
-### The honest professional position
-
-Codegen is a **locator-discovery and exploration tool, not a test-authoring tool.** Experienced engineers mine it for a selector or scout a page, then write the actual test themselves — controlling structure, locators, and assertions. For anyone who can already write tests well, cleaning up codegen's output is often *more* work than writing the test clean.
-
-**Interview-ready take:** *"I've used codegen, but I don't lean on it for writing tests. It records actions but not assertions, captures one-off popups that won't reliably reappear, and doesn't always pick the most stable locators. I find it more useful for quickly discovering a locator or exploring an unfamiliar page — then I write the test myself so I control the structure and the assertions."*
-
----
-
-## Using AI with Playwright (the five uses)
-
-AI (ChatGPT, Claude, Gemini, Copilot, etc.) is a genuine part of a modern QA workflow — but as a **tool you judge, not a source you trust.** The governing rule throughout: **AI drafts, you judge.** Its usefulness on any task is roughly inverse to how well you already understand that task — most valuable where you're weak or unfamiliar, actively harmful where it robs you of a rep you should be doing yourself.
-
-The single biggest risk: **AI writes confident nonsense in exactly the same tone as good advice.** Nothing in *how* a suggestion is phrased tells you whether it's right. The only defence is knowing enough to tell them apart — which is why AI-assisted work comes *after* building the fundamentals, not before.
-
-### 1. Reviewing your code
-
-Ask AI to review a test you wrote. It'll surface real improvements — but mixed in with YAGNI-violations and occasionally genuinely bad advice (e.g. suggesting a manual `waitForLoadState()` after an action, which Playwright's auto-waiting makes redundant and which encourages flaky habits). Sort its feedback into *useful / valid-but-low-priority / wrong*. Action the useful, bin the rest.
-
-### 2. Explaining failures
-
-AI can decode an unfamiliar error fast. But if you can already read the error yourself, do it — every error you decode unaided makes you faster at the next. Reach for AI on failures only when you're genuinely stuck after a real attempt, or when the error type is new to you. Healthiest pattern: interpret first, then use AI to *confirm* your read, not replace it.
-
-### 3. Codegen
-
-See the [Codegen section](#codegen--the-recorder-and-its-limits) above. It drafts actions; you supply the judgement, the locators, and the assertions.
-
-### 4. Generating test ideas / edge cases
-
-AI's strongest, safest use. It's excellent at **breadth** — it'll surface whole categories you'd miss (for a functional/reliability-minded tester, it reliably adds the *security/adversarial* cases: SQL injection, XSS, malicious file uploads). But it can't **prioritise** for your specific app — it gives thorough over relevant, padding lists with low-value noise (JS-disabled, right-to-left text). **Draft broad, judge narrow.** Use it specifically to cover your own known blind spots.
-
-### 5. Scaffolding whole tests (prompt engineering)
-
-The highest-leverage and highest-risk use. Two halves:
-
-- **Writing the prompt.** Quality out = quality in. A good prompt gives: the real URL, the real locators/`data-qa` you found by inspecting, the exact expected behaviour to assert, and *your standards* ("conditional consent, use `data-qa`, must include assertions, fit my existing framework — don't build a new one"). Vague asks get generic, often-wrong output. And beware asking for the *wrong thing confidently* — e.g. saying "BDD" when you don't mean Cucumber, or "build a framework" when you have one — AI will faithfully give you exactly what you asked for, wrong or not.
-- **Judging the output.** Everything you'd catch in a review, in one artefact: missing `.first()` on a strict-mode locator, inline consent instead of your utility, assertions that check *visible* but not *works*, hallucinated methods.
-
-**The crossover realisation:** once a prompt is specific enough to produce good output, you've often done enough of the thinking to just write the test yourself. AI scaffolding earns its place on *long* or *unfamiliar* work — less so on a short test you already understand.
+Codegen, the five uses of AI, Playwright MCP, Claude Code, CLAUDE.md and the AI testing terms now live in their own document: [AI_TESTING_REFERENCE.md](AI_TESTING_REFERENCE.md). This guide stays focused on writing Playwright tests.
 
 ---
 
@@ -1571,7 +1520,7 @@ The highest-leverage and highest-risk use. Two halves:
 | **strict mode** | Playwright's rule that a locator used for an action must match exactly one element. |
 | **fixture** | Reusable setup code a test requests by name (e.g. `loggedInPage`). |
 | **POM (Page Object Model)** | A file holding one page's locators and actions, so tests don't repeat them. |
-| **utility** | A reusable helper function not tied to any one page (e.g. `dismissConsent`). |
+| **utility** | A reusable helper function not tied to any one page (e.g. `blockThirdParty`). |
 | **hardcoded value** | A fixed literal written directly in code, including expected values in assertions. |
 | **centralised test data** | Shared or derived values pulled into one module so one change updates every test that uses them. |
 | **browser engine** | The component that renders a page and runs its JavaScript (WebKit, Blink, Gecko). Browsers are built on engines. |
@@ -1590,50 +1539,5 @@ The highest-leverage and highest-risk use. Two halves:
 
 ---
 
-## AI testing terms (for interview awareness)
-
-These are terms for testing **AI-powered applications** (apps built on LLMs) — a newer, *separate* QA specialism from the UI/API automation in the rest of this guide. Here the thing being tested is an AI model that produces unpredictable output.
-
-**You don't need to do any of this yet.** This section is purely so you recognise the terms if an interviewer uses them, and can say "I know what that means and why it matters, though I haven't worked with it hands-on." Every role that does this work is built on the automation fundamentals this guide covers.
-
-### The pipeline being tested
-
-**Prompt → Retrieval → Model → Tools → Memory → Response**
-
-Each stage is a place something can go wrong, and each is a thing QA might need to check.
-
-### The terms
-
-| Term | One-line meaning | The question it answers |
-|------|------------------|-------------------------|
-| **Prompt testing** | Checking the app handles varied inputs and edge cases | Does it cope with unusual, empty, or awkward prompts? |
-| **Hallucination testing** | Checking the AI doesn't invent false or unsupported information | Is the output actually true, or confidently made up? |
-| **RAG evaluation** | Checking a Retrieval-Augmented Generation system pulls the right documents and grounds its answer in them | Did it retrieve the correct source, and is the answer based on it? |
-| **Guardrail testing** | Checking the system blocks unsafe or policy-violating responses | Can it refuse to produce harmful or off-limits content? |
-| **Prompt injection testing** | Checking the system resists malicious instructions hidden in input | Can an attacker trick it into ignoring its rules? |
-| **Tool & agent testing** | Checking an AI that uses tools picks the right tool, with the right parameters, and recovers from failures | Right tool, right inputs, graceful recovery? |
-| **Consistency testing** | Checking responses are reliable across repeated runs | Ask the same thing twice — do you get dependable answers? |
-| **AI observability** | Being able to trace prompts, responses, retrieval, tool calls, latency, and failures | Can we see what happened inside the pipeline when something goes wrong? |
-
-### RAG — worth knowing slightly more
-
-**RAG = Retrieval-Augmented Generation.** An AI app, before answering, first *retrieves* relevant documents (from a database or knowledge base) and feeds them to the model so the answer is grounded in real source material rather than the model's memory. Testing it means checking two things: did it retrieve the *right* documents, and did the answer actually *use* them?
-
-### The mindset shift (the genuinely useful bit)
-
-Old QA question: *"Can I automate this test case?"*
-Modern question: *"Can I engineer a reliable quality system for this application?"*
-
-That shift isn't AI-specific — it's the same move from "writing individual tests" to "building a maintainable framework" already made with POM, fixtures, utilities, and CI.
-
-### Career evolution (context, not pressure)
-
-**QA Engineer → Automation Engineer → SDET → AI Test Engineer → AI/Agentic SDET**
-
-You walk this path; you don't leap to the end. The AI-specific skills make far more sense once the fundamentals are solid.
-
-> "AI will not eliminate testing. It will change what we need to test." The fundamentals don't become obsolete — they become the baseline the AI-specific layer is added on top of.
-
----
 
 *Add new things here as you learn them — this file is yours to grow.*
