@@ -9,6 +9,9 @@ Included in the portfolio because automation repos rarely show the manual QA cra
 | BUG-001 | Cart quantity field appears editable but does not accept input | Medium |
 | BUG-002 | Product can be added to cart with quantity set to 0 | Medium |
 | BUG-003 | Negative quantity accepted, producing a zero-quantity, zero-price cart line | High |
+| BUG-004 | Product review shows a success message but is never sent to the server | High in production |
+| BUG-005 | Invalid product ID still shows the product page and a working review form | Low |
+| BUG-006 | Review form fields have no labels and the success message disappears after 2 seconds | Low |
 
 ---
 
@@ -180,3 +183,175 @@ Validate quantity input on both the client and the server. Reject any value belo
 ### Related
 
 Shares a root cause with BUG-002 (absent quantity validation). Reported separately because each has distinct reproduction steps, distinct expected results, and can be verified independently once fixed.
+
+---
+
+## BUG-004: Product review shows a success message but is never sent to the server
+
+**Reported by:** Remi Jacobsson
+**Date:** 2026-12-04
+**Environment:** Chrome on macOS
+**Build / URL:** https://automationexercise.com/product_details/5 (production)
+
+### Summary
+
+Submitting the "Write Your Review" form on a product details page displays "Thank you for your review." and clears the fields, but no network request is made. The review is not sent anywhere. The user is told their review was submitted when it has been silently discarded.
+
+### Severity: High (in a production context)
+
+On a practice site this is likely intentional. In a real product it would be high severity: the interface actively misleads the user into believing their content was saved, and user-generated reviews are lost with no error and no way to recover them. Confirmation messages that do not reflect a real outcome also undermine trust in every other confirmation the site shows.
+
+### Priority: Medium
+
+Depends on whether reviews are a live feature. If they are meant to work, this is a must-fix. If the form is a placeholder, it should be hidden or clearly marked as unavailable rather than faking success.
+
+### Steps to Reproduce
+
+1. Navigate to https://automationexercise.com/product_details/5
+2. Open browser DevTools and select the Network tab
+3. Scroll to the "Write Your Review" section
+4. Enter a name, a valid email address and some review text
+5. Click "Submit"
+6. Observe the page and the Network tab
+
+### Expected Result
+
+The review is sent to the server (a request appears in the Network tab), and a success message is shown only once the server confirms the review was saved. If saving fails, an error is shown.
+
+### Actual Result
+
+"Thank you for your review." is displayed and the fields are cleared. No request appears in the Network tab. The success message disappears after roughly two seconds.
+
+### Evidence
+
+- No network request on submit, confirmed manually in the Chrome DevTools Network tab
+- The success message is produced by the page's own script, not by a server response
+- Initially flagged by the Playwright test planner agent during exploratory analysis of the form, then verified manually
+
+### Suggested Fix
+
+Send the review to a server endpoint and show the success message only after a successful response, with a visible error on failure. If reviews are not a supported feature, remove the form or mark it as unavailable.
+
+### Related observations
+
+During the same session the form also accepted, and showed the success message for:
+
+- A name or review consisting only of spaces
+- An email address with no domain ending, such as `user@example`
+
+These are minor while nothing is saved, but would become data-quality defects once the form is connected to a server.
+
+---
+
+## BUG-005: Invalid product ID still shows the product page and a working review form
+
+**Reported by:** Remi Jacobsson
+**Date:** 2026-12-05
+**Environment:** Chromium (Playwright) on macOS
+**Build / URL:** https://automationexercise.com/product_details/99999 (production)
+
+### Summary
+
+Navigating to a product details URL for a product that does not exist renders the normal product details page with an empty product name. The "Write Your Review" form is still displayed and fully usable: submitting it shows "Thank you for your review." for a product that does not exist. No "not found" message is shown.
+
+### Severity: Low
+
+No data is saved (see BUG-004) and there is no impact on the cart or checkout. However, a user following an outdated or mistyped link sees a broken page with no explanation, and once reviews are connected to a server, reviews could be attached to product IDs that do not exist.
+
+### Priority: Low
+
+Should be fixed alongside BUG-004, since the review form will need server-side product validation once it is connected.
+
+### Steps to Reproduce
+
+1. Navigate to https://automationexercise.com/product_details/99999
+2. Observe the product information area
+3. Scroll to the "Write Your Review" section
+4. Enter a name, a valid email address and some review text
+5. Click "Submit"
+
+### Expected Result
+
+The application shows a clear "product not found" page (ideally with an HTTP 404 status) or redirects to the products list. The review form is not displayed, so no review can be submitted for a product that does not exist.
+
+### Actual Result
+
+The server returns HTTP status 200, not 404. The page loads with the title "Automation Exercise - Product Details" and an empty product name heading. It shows "Availability: In Stock" and "Condition: New" for a product that does not exist, with a broken product image and empty Category and Brand values. The review form is displayed, and submitting it shows "Thank you for your review."
+
+### Evidence
+
+- Flagged by the Playwright test planner agent during exploratory analysis of the review form on 2026-12-04 (Chromium)
+- Verified manually: /product_details/99999 returns HTTP status 200, not 404
+- Invalid product page showing "In Stock", "New", a broken image and empty Category and Brand:
+
+![Invalid product ID page returning 200 with In Stock and New shown](images/bug-005-invalid-product-200.png)
+
+### Suggested Fix
+
+Validate the product ID on the server and return a "product not found" page with a 404 status when no product matches. Do not render the review form for an unknown product.
+
+### Related
+
+Shares the review form with BUG-004. Covered by scenario 1.4 in specs/product-review.md, which is marked as a known defect.
+
+---
+
+## BUG-006: Review form fields have no labels and the success message disappears after 2 seconds
+
+**Reported by:** Remi Jacobsson
+**Date:** 2026-12-05
+**Environment:** Chromium (Playwright) on macOS
+**Build / URL:** https://automationexercise.com/product_details/1 (production)
+
+### Summary
+
+Two accessibility issues on the "Write Your Review" form:
+
+1. The Name, Email and Review fields have no `<label>` elements. Their only description is placeholder text ("Your Name", "Email Address", "Add Review Here!"), which disappears as soon as the user starts typing.
+2. The "Thank you for your review." message is shown for only about 2 seconds before the page script hides it and clears all three fields.
+
+### Severity: Low (accessibility)
+
+The form remains usable for most users. However, placeholders are not a reliable substitute for labels: support in screen readers varies, and the hint disappears while typing, which affects users with memory or cognitive impairments. A 2-second confirmation can easily be missed by screen magnifier users, slower readers and screen reader users, who may then resubmit or assume the review failed. Relevant WCAG 2.1 criteria: 1.3.1 Info and Relationships, 3.3.2 Labels or Instructions, and 2.2.1 Timing Adjustable.
+
+### Priority: Low
+
+Should be addressed in the next accessibility pass, or alongside BUG-004 if the form is reworked.
+
+### Steps to Reproduce
+
+1. Navigate to https://automationexercise.com/product_details/1
+2. Scroll to the "Write Your Review" section and inspect the three fields in DevTools (Elements tab)
+3. Click into the Name field and type a character; observe that the placeholder disappears
+4. Fill in a name, a valid email address and some review text, then click "Submit"
+5. Watch the success message and the fields
+
+### Expected Result
+
+- Each field has a visible `<label>` associated with it (for example `<label for="name">`), so its purpose stays clear while typing and is announced reliably by screen readers.
+- The success message stays visible until the user dismisses it or moves on, and is announced to screen readers (for example through a `role="status"` live region).
+
+### Actual Result
+
+- None of the three fields has a `<label>` element; their accessible names come only from the placeholder text.
+- The success message is shown for about 2 seconds, then hidden by the page script, and the fields are cleared at the same moment.
+
+### Evidence
+
+- Flagged by the Playwright test planner agent during exploratory analysis of the review form on 2026-12-04 (Chromium)
+- Field markup as observed: `input#name` (placeholder "Your Name"), `input#email` (placeholder "Email Address"), `textarea#review` (placeholder "Add Review Here!"), with no associated `<label>` elements
+- Verified manually in DevTools: none of the three fields has a `<label>` element or an `aria-label` attribute, only placeholders
+- Verified manually: the success message disappears after about 2 seconds (the page script hides `#review-section` and clears the fields 2000 ms after submit)
+- Not yet tested with a screen reader
+- Review form fields in DevTools, showing placeholders and no labels:
+
+![Review form fields in DevTools with placeholders and no label elements](images/bug-006-no-labels.png)
+
+### Suggested Fix
+
+Add a visible `<label>` for each field, linked by `for` and `id`. Keep the success message visible until the user interacts with the page again, and place it in a `role="status"` (or `aria-live="polite"`) region so assistive technology announces it.
+
+### Related
+
+The 2-second message timing is also noted in the Actual Result of BUG-004.
+
