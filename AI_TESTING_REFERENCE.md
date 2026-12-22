@@ -19,6 +19,15 @@ Built phase by phase, following the learning plan in `MCP_AI_LEARNING_PLAN.md`.
 - [Experimenting safely on a branch](#experimenting-safely-on-a-branch)
 - [Phase 1 findings](#phase-1-findings)
 
+**Phase 2: Playwright test agents**
+
+- [The three agents](#the-three-agents)
+- [Setup and the seed test](#setup-and-the-seed-test)
+- [The planner: reviewing an AI test plan](#the-planner-reviewing-an-ai-test-plan)
+- [The generator: a fake negative check](#the-generator-a-fake-negative-check)
+- [The healer](#the-healer)
+- [Phase 2 findings](#phase-2-findings)
+
 **Earlier material (moved from the Playwright reference guide)**
 
 - [Codegen: the recorder, and its limits](#codegen-the-recorder-and-its-limits)
@@ -226,6 +235,142 @@ Delete anything you don't want **before** committing on the branch, and only wha
 5. **Cost.** Playwright MCP streams page snapshots into context, which is token-heavy. Worth watching the usage bar during MCP work
 
 **The balanced position:** neither "AI is amazing" nor "AI is useless". It is fast, reads context well, ignores conventions unless told, and produces output that needs the same review as a junior colleague's.
+
+---
+
+## The three agents
+
+Built into Playwright itself, not a separate tool. They split test writing into stages.
+
+| Agent | What it does | Output |
+|-------|-------------|--------|
+| **Planner** | Explores the app and writes a test plan in plain English | A markdown file in `specs/` |
+| **Generator** | Turns the plan into Playwright test code | Spec files in `tests/` |
+| **Healer** | Investigates a failing test and proposes a fix | An edited test |
+
+The difference from Phase 1: the plan comes **before** any code. Reviewing a test plan is a senior QA skill, so this is where experience matters most.
+
+---
+
+## Setup and the seed test
+
+```bash
+npx playwright init-agents --loop=claude --project=chromium
+```
+
+- `--loop=claude` makes them Claude Code agents. Check the current options with `npx playwright init-agents --help`
+- `--project=chromium` builds the seed against one engine only
+
+It creates:
+
+| File | Purpose |
+|------|---------|
+| `.claude/agents/` | Three instruction files, one per agent |
+| `.mcp.json` | A project-scope MCP config for the Playwright test server |
+| `specs/` | Where plans are saved |
+| `tests/seed.spec.ts` | The starting test every agent runs first |
+
+**Start a new Claude session afterwards.** The agents are only picked up when a session starts.
+
+**The seed must match the framework.** It came blank. Rewritten to use the fixtures import, call `blockThirdParty`, and open the page under test, so the agents never fight the consent popup:
+
+```typescript
+import { test, expect } from "../fixtures/base.js";
+import { blockThirdParty } from "../utils/blockThirdParty.js";
+
+test.describe('Test group', () => {
+  test('seed', async ({ page }) => {
+    await blockThirdParty(page);
+    await page.goto("/product_details/5");
+  });
+});
+```
+
+It stays `.ts` and keeps the `seed` name, because the agents look for it. It runs in CI and passes.
+
+---
+
+## The planner: reviewing an AI test plan
+
+Target: the "Write Your Review" form on the product details page, never automated before.
+
+**What it did well:**
+
+- Wrote 22 scenarios with locators, test data and conventions taken from `CLAUDE.md` without being asked
+- **Found a real defect:** the form shows "Thank you for your review." but sends nothing to the server. Verified manually in the DevTools Network tab, then raised as BUG-004
+- Its findings also led to BUG-005 (an invalid product ID returns 200 and shows "In Stock") and BUG-006 (no field labels, message disappears after 2 seconds). Both verified manually before being treated as final
+
+**The big flaw:** its expected results described what the site does **now**, bugs included. Automated as written, those tests pass because the bug exists, and fail the day someone fixes it.
+
+**Review feedback given:**
+
+1. Expected results describe correct behaviour, not current behaviour
+2. Defects go in `BUG_REPORTS.md`, not the plan
+3. Known defects get `test.fail()`, and every one must point to a bug report
+4. Every scenario gets a priority with a one-line reason
+
+**The cut:** 22 scenarios became one spec file:
+
+| Kept | Why |
+|------|-----|
+| Form fields and button render correctly | Without them no review is possible |
+| Valid submission shows the success message | The core path |
+| Review is sent to the server, `test.fail()` against BUG-004 | Keeps the known bug visible |
+| Empty fields blocked, one data-driven test over four cases | Same shape as `invalidLogins` |
+
+Dropped: the script-injection scenario, because nothing is ever written back to the page. Test the risk that exists, not a hypothetical one. No page object (one spec file, YAGNI) and no new shared test data (only used locally).
+
+**Note:** the planner's summary said 10 High scenarios. Listing them showed 8. An AI summary is a claim, not a fact.
+
+---
+
+## The generator: a fake negative check
+
+The generator wrote the tests and noticed `#review-section` always has zero height, so Playwright treats it as hidden. Its "message stays hidden" checks could never fail. It fixed them to check the message text instead.
+
+**Proving the fix, rather than trusting it.** One empty-field case was temporarily given full valid data, so the form should submit and the check should fail. It still passed.
+
+**Why:** `toBeHidden()` retries for up to 5 seconds. The site hides the message by itself after 2 seconds. So the check waited until that happened, then passed.
+
+**The fix:** check once, straight after the click, without retrying:
+
+```javascript
+// Check once, without retrying: the site hides the message after 2 seconds,
+// so a retrying toBeHidden() would pass even after a successful submit
+expect(await successAlert(page).isVisible()).toBe(false);
+```
+
+Mutated again: it failed, expected `false`, received `true`. Reverted: all green.
+
+**Lessons:**
+
+- If you can't make a test fail, it isn't testing anything
+- Auto-waiting assertions can pass a negative check when the page changes on its own
+- The AI caught one fake check. Only deliberately breaking the test found the second
+
+**Interview line:** "An auto-waiting assertion can pass on a negative check if the page changes on its own. I proved ours could fail, found it couldn't, and fixed it."
+
+---
+
+## The healer
+
+**Experiment:** on a branch, the Submit button locator in one test was changed from `#button-review` to `#button-submit`, simulating a broken locator.
+
+**Result:** the healer diagnosed the failure and proposed a two-line diff restoring `#button-review`. Correct, approved, test green.
+
+**The caveat:** this was the easy case. The **test** was broken and the page was fine. If the **page** has a real bug, a healer can change the test to match the broken page and hide the bug. Every healer fix needs a human to ask: did the test break, or did the site?
+
+---
+
+## Phase 2 findings
+
+1. **The agents read context well.** Conventions from `CLAUDE.md` appeared in the plan unprompted
+2. **The planner finds real bugs,** but writes them into the plan as expected behaviour. Plans need a QA review before any code is written
+3. **AI summaries can be wrong about their own work.** The scenario count was off until it was forced to list them
+4. **Tests must be proven able to fail.** A fake negative check survived both the generator's run and its own fix
+5. **The healer is only as safe as the question behind it:** test broken, or site broken?
+6. **Volume is the real cost.** The agents produce more than one person can comfortably review. `CLAUDE.md` now asks for summaries of five bullet points or fewer
+7. **Approval prompts are a poor place to review code.** Approve on a branch, review in the editor
 
 ---
 
