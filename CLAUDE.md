@@ -6,6 +6,7 @@ I am a senior QA engineer building AI-assisted testing skills.
 Explain each action in one plain-English sentence before doing it.
 If you use a technical term, explain it briefly.
 Use UK English. Do not use em-dashes.
+Keep summaries to five bullet points or fewer. I will ask for detail if I need it.
 
 ## Project
 
