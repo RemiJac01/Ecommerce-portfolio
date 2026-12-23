@@ -28,6 +28,15 @@ Built phase by phase, following the learning plan in `MCP_AI_LEARNING_PLAN.md`.
 - [The healer](#the-healer)
 - [Phase 2 findings](#phase-2-findings)
 
+**Phase 3: Claude Code as an agentic workflow**
+
+- [The task and the workflow](#the-task-and-the-workflow)
+- [Reviewing the plan](#reviewing-the-plan)
+- [What happened during the build](#what-happened-during-the-build)
+- [The bug it found](#the-bug-it-found)
+- [Handling the permission prompts](#handling-the-permission-prompts)
+- [Phase 3 findings](#phase-3-findings)
+
 **Earlier material (moved from the Playwright reference guide)**
 
 - [Codegen: the recorder, and its limits](#codegen-the-recorder-and-its-limits)
@@ -38,11 +47,11 @@ Built phase by phase, following the learning plan in `MCP_AI_LEARNING_PLAN.md`.
 
 ## The pieces and how they fit
 
-| Piece | What it is | Analogy |
-|-------|-----------|---------|
-| **Claude Code** | An AI assistant that runs in the terminal or as a VS Code panel, and can read and edit the files in your project | An assistant sitting at your desk who can read your files |
-| **MCP (Model Context Protocol)** | The standard way AI tools plug into other tools | The plug socket |
-| **Playwright MCP server** | A plug-in that gives Claude Code a real browser it can drive | Handing the assistant a browser and a mouse |
+| Piece                            | What it is                                                                                                       | Analogy                                                   |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| **Claude Code**                  | An AI assistant that runs in the terminal or as a VS Code panel, and can read and edit the files in your project | An assistant sitting at your desk who can read your files |
+| **MCP (Model Context Protocol)** | The standard way AI tools plug into other tools                                                                  | The plug socket                                           |
+| **Playwright MCP server**        | A plug-in that gives Claude Code a real browser it can drive                                                     | Handing the assistant a browser and a mouse               |
 
 Without MCP, the AI guesses what a page looks like from your description. With it, the AI opens the page and reads its real structure before writing locators.
 
@@ -78,7 +87,7 @@ claude mcp add playwright --scope user -- npx @playwright/mcp@latest
 claude mcp list
 ```
 
-**The scope gotcha.** Without `--scope user`, the server is added at *local* scope, tied to whichever folder you were in. Adding it from the home folder meant it was invisible inside the project. **Scope** is where a setting applies: local means one folder, user means everywhere for your account. Same idea as a `const` inside a test only existing inside that test.
+**The scope gotcha.** Without `--scope user`, the server is added at _local_ scope, tied to whichever folder you were in. Adding it from the home folder meant it was invisible inside the project. **Scope** is where a setting applies: local means one folder, user means everywhere for your account. Same idea as a `const` inside a test only existing inside that test.
 
 5. **VS Code extension.** Install "Claude Code" by Anthropic from the Extensions sidebar (`Cmd+Shift+X`). It gives a chat panel beside your files and shows file changes as diffs. Much easier to follow than the terminal.
 
@@ -88,11 +97,11 @@ claude mcp list
 
 How much Claude Code is allowed to do without asking.
 
-| Mode | Behaviour | When to use |
-|------|-----------|-------------|
-| **Auto** (the default) | Approves actions it judges low-risk itself | Once you trust the workflow on a task |
-| **Manual / default** | Asks before every action | While learning. You see each step |
-| **Plan** | Investigates and writes a plain-English plan first, touches nothing until you approve | Any non-trivial task. Understand first, act second |
+| Mode                   | Behaviour                                                                             | When to use                                        |
+| ---------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| **Auto** (the default) | Approves actions it judges low-risk itself                                            | Once you trust the workflow on a task              |
+| **Manual / default**   | Asks before every action                                                              | While learning. You see each step                  |
+| **Plan**               | Investigates and writes a plain-English plan first, touches nothing until you approve | Any non-trivial task. Understand first, act second |
 
 Switch with `Shift+Tab` in the terminal, or the mode selector in the VS Code panel.
 
@@ -106,13 +115,13 @@ Switch with `Shift+Tab` in the terminal, or the mode selector in the VS Code pan
 
 MCP tools are named `mcp__<server>__<action>`. The last part tells you the action.
 
-| Tool | What it does |
-|------|-------------|
-| `browser_navigate` | Opens a URL |
-| `browser_snapshot` | Reads the page structure as text: roles, names, fields. Like you inspecting the HTML. **Not** a picture |
-| `browser_click` | Clicks an element |
-| `browser_type` | Types into a field |
-| `browser_take_screenshot` | Takes an actual picture |
+| Tool                      | What it does                                                                                            |
+| ------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `browser_navigate`        | Opens a URL                                                                                             |
+| `browser_snapshot`        | Reads the page structure as text: roles, names, fields. Like you inspecting the HTML. **Not** a picture |
+| `browser_click`           | Clicks an element                                                                                       |
+| `browser_type`            | Types into a field                                                                                      |
+| `browser_take_screenshot` | Takes an actual picture                                                                                 |
 
 Each approval is one action, the same as one line of a Playwright test.
 
@@ -150,15 +159,15 @@ Same task twice: write a successful-login test for automationexercise.com using 
 Use the Playwright MCP browser to visit https://automationexercise.com/login and write a Playwright test for a successful login. Save it as tests/mcp-login.spec.js
 ```
 
-| Observation | Verdict |
-|-------------|---------|
-| Read the repo first and reused `blockThirdParty` and `testUser` without being told | Good |
-| Bypassed the `LoginPage` page object and duplicated its locators in the test | Bad. Two copies of the login locators to maintain |
-| Imported from `@playwright/test` instead of `../fixtures/base.js` | Minor. Broke the suite convention |
-| Asserted "Logged in as PWTest" and a visible Logout link | Better than my original test, which checked home-page marketing text |
-| Logged into the live site with the real test account to record locators | Fine here. In a real job, discuss with the team first |
-| Hit the consent popup in its exploration browser | The MCP browser isn't protected by `blockThirdParty` |
-| Ran the test itself and left scratch files behind | Moves fast. Easy to lose track |
+| Observation                                                                        | Verdict                                                              |
+| ---------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Read the repo first and reused `blockThirdParty` and `testUser` without being told | Good                                                                 |
+| Bypassed the `LoginPage` page object and duplicated its locators in the test       | Bad. Two copies of the login locators to maintain                    |
+| Imported from `@playwright/test` instead of `../fixtures/base.js`                  | Minor. Broke the suite convention                                    |
+| Asserted "Logged in as PWTest" and a visible Logout link                           | Better than my original test, which checked home-page marketing text |
+| Logged into the live site with the real test account to record locators            | Fine here. In a real job, discuss with the team first                |
+| Hit the consent popup in its exploration browser                                   | The MCP browser isn't protected by `blockThirdParty`                 |
+| Ran the test itself and left scratch files behind                                  | Moves fast. Easy to lose track                                       |
 
 ### Round 2: conventions in the prompt
 
@@ -211,14 +220,14 @@ Without reading any test files, tell me the conventions you should follow when w
 
 All AI experiments run on a separate git branch so `main` stays untouched.
 
-| Command | What it does |
-|---------|-------------|
-| `git checkout -b mcp-experiment` | Create a branch and switch to it |
-| `git add .` then `git commit -m "..."` | Save the work on the branch |
-| `git checkout main` | Switch back |
-| `git merge mcp-experiment` | Copy the branch's commits into `main` |
-| `git push` | Send to GitHub |
-| `git branch -d mcp-experiment` | Delete the branch once merged |
+| Command                                | What it does                          |
+| -------------------------------------- | ------------------------------------- |
+| `git checkout -b mcp-experiment`       | Create a branch and switch to it      |
+| `git add .` then `git commit -m "..."` | Save the work on the branch           |
+| `git checkout main`                    | Switch back                           |
+| `git merge mcp-experiment`             | Copy the branch's commits into `main` |
+| `git push`                             | Send to GitHub                        |
+| `git branch -d mcp-experiment`         | Delete the branch once merged         |
 
 Delete anything you don't want **before** committing on the branch, and only what you keep reaches `main`.
 
@@ -242,11 +251,11 @@ Delete anything you don't want **before** committing on the branch, and only wha
 
 Built into Playwright itself, not a separate tool. They split test writing into stages.
 
-| Agent | What it does | Output |
-|-------|-------------|--------|
-| **Planner** | Explores the app and writes a test plan in plain English | A markdown file in `specs/` |
-| **Generator** | Turns the plan into Playwright test code | Spec files in `tests/` |
-| **Healer** | Investigates a failing test and proposes a fix | An edited test |
+| Agent         | What it does                                             | Output                      |
+| ------------- | -------------------------------------------------------- | --------------------------- |
+| **Planner**   | Explores the app and writes a test plan in plain English | A markdown file in `specs/` |
+| **Generator** | Turns the plan into Playwright test code                 | Spec files in `tests/`      |
+| **Healer**    | Investigates a failing test and proposes a fix           | An edited test              |
 
 The difference from Phase 1: the plan comes **before** any code. Reviewing a test plan is a senior QA skill, so this is where experience matters most.
 
@@ -263,12 +272,12 @@ npx playwright init-agents --loop=claude --project=chromium
 
 It creates:
 
-| File | Purpose |
-|------|---------|
-| `.claude/agents/` | Three instruction files, one per agent |
-| `.mcp.json` | A project-scope MCP config for the Playwright test server |
-| `specs/` | Where plans are saved |
-| `tests/seed.spec.ts` | The starting test every agent runs first |
+| File                 | Purpose                                                   |
+| -------------------- | --------------------------------------------------------- |
+| `.claude/agents/`    | Three instruction files, one per agent                    |
+| `.mcp.json`          | A project-scope MCP config for the Playwright test server |
+| `specs/`             | Where plans are saved                                     |
+| `tests/seed.spec.ts` | The starting test every agent runs first                  |
 
 **Start a new Claude session afterwards.** The agents are only picked up when a session starts.
 
@@ -278,8 +287,8 @@ It creates:
 import { test, expect } from "../fixtures/base.js";
 import { blockThirdParty } from "../utils/blockThirdParty.js";
 
-test.describe('Test group', () => {
-  test('seed', async ({ page }) => {
+test.describe("Test group", () => {
+  test("seed", async ({ page }) => {
     await blockThirdParty(page);
     await page.goto("/product_details/5");
   });
@@ -311,12 +320,12 @@ Target: the "Write Your Review" form on the product details page, never automate
 
 **The cut:** 22 scenarios became one spec file:
 
-| Kept | Why |
-|------|-----|
-| Form fields and button render correctly | Without them no review is possible |
-| Valid submission shows the success message | The core path |
-| Review is sent to the server, `test.fail()` against BUG-004 | Keeps the known bug visible |
-| Empty fields blocked, one data-driven test over four cases | Same shape as `invalidLogins` |
+| Kept                                                        | Why                                |
+| ----------------------------------------------------------- | ---------------------------------- |
+| Form fields and button render correctly                     | Without them no review is possible |
+| Valid submission shows the success message                  | The core path                      |
+| Review is sent to the server, `test.fail()` against BUG-004 | Keeps the known bug visible        |
+| Empty fields blocked, one data-driven test over four cases  | Same shape as `invalidLogins`      |
 
 Dropped: the script-injection scenario, because nothing is ever written back to the page. Test the risk that exists, not a hypothetical one. No page object (one spec file, YAGNI) and no new shared test data (only used locally).
 
@@ -374,27 +383,124 @@ Mutated again: it failed, expected `false`, received `true`. Reverted: all green
 
 ---
 
+## The task and the workflow
+
+Phase 3 used Claude Code on its own, without the test agents, to take one task from start to finish: plan it, write it, run it, fix it.
+
+**Task:** add a product from the "Recommended items" carousel on the home page to the cart, and check the cart shows the right name, price and quantity. Never automated before.
+
+**The workflow:**
+
+1. Work on a branch (`agentic-experiment`)
+2. Start in **plan mode**, so it investigates and writes a plan before touching any file
+3. Review the plan and send back changes
+4. Approve, then let it write the spec, run it on all three engines and fix its own failures
+5. Review the finished spec in the editor, prove it can fail, then merge
+
+---
+
+## Reviewing the plan
+
+The plan was sound. Three changes were sent back before any code was written:
+
+| Change                                                                     | Why                                                                                            |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Keep the product data local to the spec                                    | Only this spec uses it. Centralise only shared, derived or cryptic data                        |
+| Use product 2, which sits on the first carousel slide, and avoid product 3 | Product 3's card shows the wrong name (BUG-007), so a test on it would fail for a known reason |
+| Drop its "step 0", changing permission settings                            | Permissions are my decision, not the agent's                                                   |
+
+Plan mode is the cheapest place to correct an AI. A change to the plan costs one message; the same change after the code is written costs a rewrite and another review.
+
+---
+
+## What happened during the build
+
+**It fixed its own first failure.** The first run failed because the card locator looked for the carousel _inside_ each card, the wrong way round. It read the error, corrected the locator and reran.
+
+**It was honest about a flake.** One WebKit run failed because the "Added!" pop-up never appeared. It could not reproduce this in six more runs. Rather than call it fixed, it said it couldn't be sure, and added a check that the add-to-cart request succeeds:
+
+```javascript
+// Start listening before the click, or the response can arrive before we listen
+const addToCartResponse = page.waitForResponse((response) =>
+  response.url().includes(`/add_to_cart/${recommendedProduct.id}`),
+);
+await addButton.click();
+expect((await addToCartResponse).ok()).toBe(true);
+```
+
+If it fails again, the report now says whether the server or the pop-up was at fault. Passing six more times is "not reproduced", not "fixed". The term is an **intermittent** (or flaky) failure.
+
+**Proving it can fail.** The expected price was temporarily changed to `Rs. 401`. It failed: expected `Rs. 401`, received `Rs. 400`. Reverted: all green.
+
+**Review notes on the finished spec:**
+
+- Locators follow the priority order: ids, `data-product-id`, role plus name
+- The card is **scoped** to `#recommended-item-carousel`, because the same `data-product-id` also appears in the Features grid. Without it, a strict mode violation
+- `p` and `h2` inside the card select by tag alone. Accepted because the card has no better hooks, but they would break if the card gained another paragraph
+- The comment explaining why product 3 is avoided references BUG-007
+
+---
+
+## The bug it found
+
+While exploring the carousel, Claude Code noticed product 3's card shows "Rs. 1000" where the name "Sleeveless Dress" should be.
+
+**Verified before reporting:**
+
+1. Checked manually in the browser, with a screenshot
+2. Cross-checked against the products list API, which returns the correct name. So the data is fine and the defect is in how the carousel displays it
+
+Raised as BUG-007 (Low). The cross-check matters: it turns "the page looks wrong" into "the display layer is wrong", which tells a developer where to look.
+
+---
+
+## Handling the permission prompts
+
+Phase 3 produced far more "allow this bash command?" prompts than earlier phases, mostly test runs and read-only searches. Asking Claude to explain each one is not practical.
+
+**Quick rule:** scan for words that **change** things (`rm`, `git commit`, `git push`, `git reset`, `git checkout`, `>`). None present means it only reads, so approve.
+
+| Safe to allow for the whole project         | Never allow permanently           |
+| ------------------------------------------- | --------------------------------- |
+| `npx playwright test`                       | `git commit`, `git push`          |
+| Read-only commands like `grep`, `ls`, `cat` | `rm`, `git reset`, `git checkout` |
+
+---
+
+## Phase 3 findings
+
+1. **Plan mode is where review pays off most.** Three changes to the plan cost three lines. The same changes in code would have cost a rewrite
+2. **It debugs its own failures well** when the error is clear, like the reversed locator
+3. **Honesty about uncertainty is worth more than a green run.** It reported a flake it couldn't reproduce instead of claiming a fix
+4. **Prove every test can fail.** The price mutation took a minute and turned trust into evidence
+5. **It finds real bugs, but they are leads until verified.** BUG-007 was confirmed manually and against the API before reporting
+6. **Permission prompts need a rule, not a conversation.** Judge the command by its words and allow safe ones for the project
+
+**Interview line:** "I used Claude Code in plan mode on a feature branch. I reviewed and corrected its plan before any code was written, let it build and debug the test, then proved the test could fail before merging. It also found a display bug, which I verified against the API before reporting."
+
+---
+
 ## Codegen: the recorder, and its limits
 
 `npx playwright codegen https://...` opens Playwright's **recorder**: a browser plus an Inspector window that writes test code automatically as you click and type on a real site.
 
 ### What it's genuinely good for
 
-- **Discovering locators fast.** Its best use isn't writing whole tests, it's finding *how to target a tricky element*. Click the thing, see the locator it suggests, take just that.
+- **Discovering locators fast.** Its best use isn't writing whole tests, it's finding _how to target a tricky element_. Click the thing, see the locator it suggests, take just that.
 - **Exploring an unfamiliar app.** Clicking through with codegen running gives a fast rough map of selectors and flows on a codebase you don't know yet.
 
 ### What it does NOT do well (the important part)
 
 - **It writes actions, not assertions.** Codegen records clicks, fills, and navigation, but almost never writes a single assertion. A test with no assertion isn't a test; it's a script that clicks things. The verification, the actual point, is entirely on you.
-- **It records one run as if it's the only possible run.** If a consent popup or ad appeared once while recording, it writes an *unconditional* click for it. On a run where that popup doesn't appear, that line times out and fails. It has no concept of "this only sometimes shows."
+- **It records one run as if it's the only possible run.** If a consent popup or ad appeared once while recording, it writes an _unconditional_ click for it. On a run where that popup doesn't appear, that line times out and fails. It has no concept of "this only sometimes shows."
 - **It captures throwaway interactions.** It'll happily record you closing an ad (often inside a fragile iframe with an unstable name), steps that won't reliably repeat.
 - **Its locators aren't always the most stable.** It may pick a role+name locator when a unique `id` or `data-qa` was available.
 
 ### The honest professional position
 
-Codegen is a **locator-discovery and exploration tool, not a test-authoring tool.** Experienced engineers mine it for a selector or scout a page, then write the actual test themselves, controlling structure, locators, and assertions. For anyone who can already write tests well, cleaning up codegen's output is often *more* work than writing the test clean.
+Codegen is a **locator-discovery and exploration tool, not a test-authoring tool.** Experienced engineers mine it for a selector or scout a page, then write the actual test themselves, controlling structure, locators, and assertions. For anyone who can already write tests well, cleaning up codegen's output is often _more_ work than writing the test clean.
 
-**Interview-ready take:** *"I've used codegen, but I don't lean on it for writing tests. It records actions but not assertions, captures one-off popups that won't reliably reappear, and doesn't always pick the most stable locators. I find it more useful for quickly discovering a locator or exploring an unfamiliar page, then I write the test myself so I control the structure and the assertions."*
+**Interview-ready take:** _"I've used codegen, but I don't lean on it for writing tests. It records actions but not assertions, captures one-off popups that won't reliably reappear, and doesn't always pick the most stable locators. I find it more useful for quickly discovering a locator or exploring an unfamiliar page, then I write the test myself so I control the structure and the assertions."_
 
 ---
 
@@ -402,15 +508,15 @@ Codegen is a **locator-discovery and exploration tool, not a test-authoring tool
 
 AI (ChatGPT, Claude, Gemini, Copilot, etc.) is a genuine part of a modern QA workflow, but as a **tool you judge, not a source you trust.** The governing rule throughout: **AI drafts, you judge.** Its usefulness on any task is roughly inverse to how well you already understand that task, most valuable where you're weak or unfamiliar, actively harmful where it robs you of a rep you should be doing yourself.
 
-The single biggest risk: **AI writes confident nonsense in exactly the same tone as good advice.** Nothing in *how* a suggestion is phrased tells you whether it's right. The only defence is knowing enough to tell them apart, which is why AI-assisted work comes *after* building the fundamentals, not before.
+The single biggest risk: **AI writes confident nonsense in exactly the same tone as good advice.** Nothing in _how_ a suggestion is phrased tells you whether it's right. The only defence is knowing enough to tell them apart, which is why AI-assisted work comes _after_ building the fundamentals, not before.
 
 ### 1. Reviewing your code
 
-Ask AI to review a test you wrote. It'll surface real improvements, but mixed in with YAGNI-violations and occasionally genuinely bad advice (e.g. suggesting a manual `waitForLoadState()` after an action, which Playwright's auto-waiting makes redundant and which encourages flaky habits). Sort its feedback into *useful / valid-but-low-priority / wrong*. Action the useful, bin the rest.
+Ask AI to review a test you wrote. It'll surface real improvements, but mixed in with YAGNI-violations and occasionally genuinely bad advice (e.g. suggesting a manual `waitForLoadState()` after an action, which Playwright's auto-waiting makes redundant and which encourages flaky habits). Sort its feedback into _useful / valid-but-low-priority / wrong_. Action the useful, bin the rest.
 
 ### 2. Explaining failures
 
-AI can decode an unfamiliar error fast. But if you can already read the error yourself, do it, every error you decode unaided makes you faster at the next. Reach for AI on failures only when you're genuinely stuck after a real attempt, or when the error type is new to you. Healthiest pattern: interpret first, then use AI to *confirm* your read, not replace it.
+AI can decode an unfamiliar error fast. But if you can already read the error yourself, do it, every error you decode unaided makes you faster at the next. Reach for AI on failures only when you're genuinely stuck after a real attempt, or when the error type is new to you. Healthiest pattern: interpret first, then use AI to _confirm_ your read, not replace it.
 
 ### 3. Codegen
 
@@ -418,22 +524,22 @@ See the [Codegen section](#codegen-the-recorder-and-its-limits) above. It drafts
 
 ### 4. Generating test ideas / edge cases
 
-AI's strongest, safest use. It's excellent at **breadth**, it'll surface whole categories you'd miss (for a functional/reliability-minded tester, it reliably adds the *security/adversarial* cases: SQL injection, XSS, malicious file uploads). But it can't **prioritise** for your specific app, it gives thorough over relevant, padding lists with low-value noise (JS-disabled, right-to-left text). **Draft broad, judge narrow.** Use it specifically to cover your own known blind spots.
+AI's strongest, safest use. It's excellent at **breadth**, it'll surface whole categories you'd miss (for a functional/reliability-minded tester, it reliably adds the _security/adversarial_ cases: SQL injection, XSS, malicious file uploads). But it can't **prioritise** for your specific app, it gives thorough over relevant, padding lists with low-value noise (JS-disabled, right-to-left text). **Draft broad, judge narrow.** Use it specifically to cover your own known blind spots.
 
 ### 5. Scaffolding whole tests (prompt engineering)
 
 The highest-leverage and highest-risk use. Two halves:
 
-- **Writing the prompt.** Quality out = quality in. A good prompt gives: the real URL, the real locators/`data-qa` you found by inspecting, the exact expected behaviour to assert, and *your standards* ("conditional consent, use `data-qa`, must include assertions, fit my existing framework, don't build a new one"). Vague asks get generic, often-wrong output. And beware asking for the *wrong thing confidently*, e.g. saying "BDD" when you don't mean Cucumber, or "build a framework" when you have one, AI will faithfully give you exactly what you asked for, wrong or not.
-- **Judging the output.** Everything you'd catch in a review, in one artefact: missing `.first()` on a strict-mode locator, inline consent instead of your utility, assertions that check *visible* but not *works*, hallucinated methods.
+- **Writing the prompt.** Quality out = quality in. A good prompt gives: the real URL, the real locators/`data-qa` you found by inspecting, the exact expected behaviour to assert, and _your standards_ ("conditional consent, use `data-qa`, must include assertions, fit my existing framework, don't build a new one"). Vague asks get generic, often-wrong output. And beware asking for the _wrong thing confidently_, e.g. saying "BDD" when you don't mean Cucumber, or "build a framework" when you have one, AI will faithfully give you exactly what you asked for, wrong or not.
+- **Judging the output.** Everything you'd catch in a review, in one artefact: missing `.first()` on a strict-mode locator, inline consent instead of your utility, assertions that check _visible_ but not _works_, hallucinated methods.
 
-**The crossover realisation:** once a prompt is specific enough to produce good output, you've often done enough of the thinking to just write the test yourself. AI scaffolding earns its place on *long* or *unfamiliar* work, less so on a short test you already understand.
+**The crossover realisation:** once a prompt is specific enough to produce good output, you've often done enough of the thinking to just write the test yourself. AI scaffolding earns its place on _long_ or _unfamiliar_ work, less so on a short test you already understand.
 
 ---
 
 ## AI testing terms (for interview awareness)
 
-These are terms for testing **AI-powered applications** (apps built on LLMs), a newer, *separate* QA specialism from the UI/API automation in the rest of this guide. Here the thing being tested is an AI model that produces unpredictable output.
+These are terms for testing **AI-powered applications** (apps built on LLMs), a newer, _separate_ QA specialism from the UI/API automation in the rest of this guide. Here the thing being tested is an AI model that produces unpredictable output.
 
 **You don't need to do any of this yet.** This section is purely so you recognise the terms if an interviewer uses them, and can say "I know what that means and why it matters, though I haven't worked with it hands-on." Every role that does this work is built on the automation fundamentals this guide covers.
 
@@ -445,25 +551,25 @@ Each stage is a place something can go wrong, and each is a thing QA might need 
 
 ### The terms
 
-| Term | One-line meaning | The question it answers |
-|------|------------------|-------------------------|
-| **Prompt testing** | Checking the app handles varied inputs and edge cases | Does it cope with unusual, empty, or awkward prompts? |
-| **Hallucination testing** | Checking the AI doesn't invent false or unsupported information | Is the output actually true, or confidently made up? |
-| **RAG evaluation** | Checking a Retrieval-Augmented Generation system pulls the right documents and grounds its answer in them | Did it retrieve the correct source, and is the answer based on it? |
-| **Guardrail testing** | Checking the system blocks unsafe or policy-violating responses | Can it refuse to produce harmful or off-limits content? |
-| **Prompt injection testing** | Checking the system resists malicious instructions hidden in input | Can an attacker trick it into ignoring its rules? |
-| **Tool & agent testing** | Checking an AI that uses tools picks the right tool, with the right parameters, and recovers from failures | Right tool, right inputs, graceful recovery? |
-| **Consistency testing** | Checking responses are reliable across repeated runs | Ask the same thing twice, do you get dependable answers? |
-| **AI observability** | Being able to trace prompts, responses, retrieval, tool calls, latency, and failures | Can we see what happened inside the pipeline when something goes wrong? |
+| Term                         | One-line meaning                                                                                           | The question it answers                                                 |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| **Prompt testing**           | Checking the app handles varied inputs and edge cases                                                      | Does it cope with unusual, empty, or awkward prompts?                   |
+| **Hallucination testing**    | Checking the AI doesn't invent false or unsupported information                                            | Is the output actually true, or confidently made up?                    |
+| **RAG evaluation**           | Checking a Retrieval-Augmented Generation system pulls the right documents and grounds its answer in them  | Did it retrieve the correct source, and is the answer based on it?      |
+| **Guardrail testing**        | Checking the system blocks unsafe or policy-violating responses                                            | Can it refuse to produce harmful or off-limits content?                 |
+| **Prompt injection testing** | Checking the system resists malicious instructions hidden in input                                         | Can an attacker trick it into ignoring its rules?                       |
+| **Tool & agent testing**     | Checking an AI that uses tools picks the right tool, with the right parameters, and recovers from failures | Right tool, right inputs, graceful recovery?                            |
+| **Consistency testing**      | Checking responses are reliable across repeated runs                                                       | Ask the same thing twice, do you get dependable answers?                |
+| **AI observability**         | Being able to trace prompts, responses, retrieval, tool calls, latency, and failures                       | Can we see what happened inside the pipeline when something goes wrong? |
 
 ### RAG: worth knowing slightly more
 
-**RAG = Retrieval-Augmented Generation.** An AI app, before answering, first *retrieves* relevant documents (from a database or knowledge base) and feeds them to the model so the answer is grounded in real source material rather than the model's memory. Testing it means checking two things: did it retrieve the *right* documents, and did the answer actually *use* them?
+**RAG = Retrieval-Augmented Generation.** An AI app, before answering, first _retrieves_ relevant documents (from a database or knowledge base) and feeds them to the model so the answer is grounded in real source material rather than the model's memory. Testing it means checking two things: did it retrieve the _right_ documents, and did the answer actually _use_ them?
 
 ### The mindset shift (the genuinely useful bit)
 
-Old QA question: *"Can I automate this test case?"*
-Modern question: *"Can I engineer a reliable quality system for this application?"*
+Old QA question: _"Can I automate this test case?"_
+Modern question: _"Can I engineer a reliable quality system for this application?"_
 
 That shift isn't AI-specific, it's the same move from "writing individual tests" to "building a maintainable framework" already made with POM, fixtures, utilities, and CI.
 
@@ -475,7 +581,6 @@ You walk this path; you don't leap to the end. The AI-specific skills make far m
 
 > "AI will not eliminate testing. It will change what we need to test." The fundamentals don't become obsolete, they become the baseline the AI-specific layer is added on top of.
 
-
 ---
 
-*Add each phase's findings here as you go.*
+_Add each phase's findings here as you go._
