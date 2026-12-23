@@ -4,14 +4,15 @@ Bug reports written in the format I would use in a real QA role. All of these ar
 
 Included in the portfolio because automation repos rarely show the manual QA craft that sits alongside the automation: observing, isolating, and documenting defects clearly enough for a developer to act on without a follow-up conversation.
 
-| ID | Summary | Severity |
-|----|---------|----------|
-| BUG-001 | Cart quantity field appears editable but does not accept input | Medium |
-| BUG-002 | Product can be added to cart with quantity set to 0 | Medium |
-| BUG-003 | Negative quantity accepted, producing a zero-quantity, zero-price cart line | High |
-| BUG-004 | Product review shows a success message but is never sent to the server | High in production |
-| BUG-005 | Invalid product ID still shows the product page and a working review form | Low |
-| BUG-006 | Review form fields have no labels and the success message disappears after 2 seconds | Low |
+| ID      | Summary                                                                              | Severity           |
+| ------- | ------------------------------------------------------------------------------------ | ------------------ |
+| BUG-001 | Cart quantity field appears editable but does not accept input                       | Medium             |
+| BUG-002 | Product can be added to cart with quantity set to 0                                  | Medium             |
+| BUG-003 | Negative quantity accepted, producing a zero-quantity, zero-price cart line          | High               |
+| BUG-004 | Product review shows a success message but is never sent to the server               | High in production |
+| BUG-005 | Invalid product ID still shows the product page and a working review form            | Low                |
+| BUG-006 | Review form fields have no labels and the success message disappears after 2 seconds | Low                |
+| BUG-007 | Recommended items carousel shows a price instead of a product name                   | Low                |
 
 ---
 
@@ -62,6 +63,7 @@ The field accepts focus and appears editable, but the entered value is discarded
 ### Suggested Fix
 
 Either:
+
 - Wire the quantity field to a change handler that updates the cart state and recalculates the line total, or
 - Disable editing on the field and surface the limitation clearly (e.g. "To change quantity, remove and re-add the item"), so users are not misled by an input that does not function.
 
@@ -70,6 +72,7 @@ The first option is the better user experience and matches typical e-commerce co
 ### Additional Notes
 
 Discovered during exploratory testing while building automated coverage for cart behaviour. The test suite was adapted to assert on the correct line-total calculation when the same item is added multiple times (via the "Add to cart" flow), since that is the only way users can actually increase quantity on this site.
+
 ---
 
 ## BUG-002: Product can be added to cart with quantity set to 0
@@ -355,3 +358,50 @@ Add a visible `<label>` for each field, linked by `for` and `id`. Keep the succe
 
 The 2-second message timing is also noted in the Actual Result of BUG-004.
 
+---
+
+## BUG-007: Recommended items carousel shows a price instead of a product name
+
+**Reported by:** Remi Jacobsson
+**Date:** 2026-12-23
+**Environment:** Chrome on macOS
+**Build / URL:** https://automationexercise.com (production, home page)
+
+### Summary
+
+In the "Recommended items" carousel on the home page, the third product on the first slide displays "Rs. 1000" in place of its name. The price therefore appears twice on the card, and the product name "Sleeveless Dress" is never shown.
+
+### Severity: Low
+
+The product can still be added to the cart, and the image and price are correct. However, a user cannot tell from the card what the product is, which undermines trust in the recommendations and may reduce clicks.
+
+### Priority: Low
+
+Cosmetic, limited to one card in one section of the site.
+
+### Steps to Reproduce
+
+1. Navigate to https://automationexercise.com
+2. Scroll to the "Recommended items" section at the bottom of the page
+3. Look at the third product on the first slide
+
+### Expected Result
+
+The product name "Sleeveless Dress" is shown beneath the price.
+
+### Actual Result
+
+"Rs. 1000" is shown beneath the price, where the name should be.
+
+### Evidence
+
+- Verified manually in the browser
+
+![Recommended items product 3 showing Rs. 1000 as its name](images/bug-007-recommended-name.png)
+
+- The products list API (`GET /api/productsList`) returns product 3 with the correct name, "Sleeveless Dress". The data is correct, so the defect is in how the carousel displays it
+- Initially spotted by Claude Code during exploration for the Recommended items test, then verified manually
+
+### Suggested Fix
+
+Check the carousel template for product 3. It appears to render the price field where the name field should be.
