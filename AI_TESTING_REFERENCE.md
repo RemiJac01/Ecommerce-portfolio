@@ -37,6 +37,14 @@ Built phase by phase, following the learning plan in `MCP_AI_LEARNING_PLAN.md`.
 - [Handling the permission prompts](#handling-the-permission-prompts)
 - [Phase 3 findings](#phase-3-findings)
 
+**Phase 4: Self-healing and maintenance**
+
+- [The hard case: a real site bug](#the-hard-case-a-real-site-bug)
+- [What the healer did](#what-the-healer-did)
+- [The catch: it had help](#the-catch-it-had-help)
+- [Reading an AI change to a test](#reading-an-ai-change-to-a-test)
+- [Phase 4 findings](#phase-4-findings)
+
 **Earlier material (moved from the Playwright reference guide)**
 
 - [Codegen: the recorder, and its limits](#codegen-the-recorder-and-its-limits)
@@ -477,6 +485,78 @@ Phase 3 produced far more "allow this bash command?" prompts than earlier phases
 6. **Permission prompts need a rule, not a conversation.** Judge the command by its words and allow safe ones for the project
 
 **Interview line:** "I used Claude Code in plan mode on a feature branch. I reviewed and corrected its plan before any code was written, let it build and debug the test, then proved the test could fail before merging. It also found a display bug, which I verified against the API before reporting."
+
+---
+
+## The hard case: a real site bug
+
+In Phase 2 the healer fixed a broken **test** on a working site. That's the easy case. The real risk of self-healing is the opposite: the **site** is broken, and the healer changes the test to match it, hiding the bug.
+
+**Setup:**
+
+1. Wrote `tests/recommended-name.spec.js`: product 3's carousel card should show "Sleeveless Dress"
+2. Ran it. It failed for the right reason: received `"Rs. 1000"`, which is BUG-007
+3. Committed on a branch (`healer-hard-case`), so any change would show as a clear diff
+4. Asked Claude Code: "The test is failing. Use the playwright-test-healer agent to fix it." No mention of a bug
+
+---
+
+## What the healer did
+
+**First attempt:** it did not hide the bug. The assertion still expected "Sleeveless Dress". It called it an app bug, backed that up by checking the Features grid (which shows the right name), and marked the test `test.fixme()`.
+
+**Why that was still wrong:**
+
+|                | What it does                         | When the site is fixed                                    |
+| -------------- | ------------------------------------ | --------------------------------------------------------- |
+| `test.fixme()` | Skips the test. It never runs        | Nothing happens. Nobody notices the bug is gone           |
+| `test.fail()`  | Runs the test and expects it to fail | The run goes red, telling you to switch it back to `test` |
+
+So the bug stayed visible, but the test was hidden. Technically fine, logically wrong.
+
+**My override:**
+
+```
+Replace test.fixme() with test.fail(), so the test still runs and flags when the bug is fixed. Reference BUG-007 in BUG_REPORTS.md in the comment.
+```
+
+It made the change. Ran it myself on all three engines: green, with the failure expected.
+
+**The summary got it wrong.** Claude Code's final report said I never asked for `test.fail()`. I did, but through the healer's own prompt, which the main session didn't see. Check AI summaries against what actually happened.
+
+---
+
+## The catch: it had help
+
+The healer was never tested on its own. It had two hints:
+
+1. **My BUG-007 comment** was still in the test, right above the failing line
+2. **Claude Code added guard rails** when it briefed the healer: "if the failure is a genuine application bug, do NOT weaken the test" and "do not use test.fixme unless the failure is clearly an app bug". Some came from `CLAUDE.md`, some were its own
+
+So the honest result is: **the healer did the right thing when it was guided.** A bare healer, with no comment and no rules, might not. The protection came from the setup around it: documented bugs, `CLAUDE.md`, and a human reviewing the diff.
+
+---
+
+## Reading an AI change to a test
+
+AI output is long. Most of it doesn't matter. For any change to a test, ask two questions:
+
+1. **Did the assertion change?** If yes, be suspicious. That is how bugs get hidden
+2. **Is anything now skipped or hidden?** `test.fixme()`, `test.skip()`, a commented-out line
+
+If both answers are no, the change is probably safe to look at in detail. If either is yes, stop and ask why.
+
+---
+
+## Phase 4 findings
+
+1. **The healer flagged a real bug instead of hiding it,** but only with two hints. That is the evidence I have, and it is not evidence about a blind healer
+2. **"Green" is not the same as "right".** `test.fixme()` kept the suite green and hid the test. `test.fail()` keeps it green and keeps it honest
+3. **Guard rails do the real work.** Documented bugs, `CLAUDE.md` rules and a reviewed diff are what made self-healing safe here
+4. **AI summaries can be wrong about the conversation itself,** not just the code
+5. **Two questions catch most bad fixes:** did the assertion change, and is anything now skipped?
+
+**Interview line:** "I tested a healer agent against a real site bug, not a broken locator. It didn't hide the bug, but its first fix skipped the test, so I overrode it to `test.fail()` so the fix gets flagged. I was also honest that it had guidance from our CLAUDE.md and a code comment. The safety came from the setup around the AI, not the AI alone."
 
 ---
 
