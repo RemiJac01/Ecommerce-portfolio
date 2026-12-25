@@ -1,7 +1,12 @@
 import { test, expect } from "../fixtures/base.js";
 import { blockThirdParty } from "../utils/blockThirdParty.js";
 
-test("recommended product 3 shows its name", async ({ page }) => {
+// Known app bug: see BUG-007 in BUG_REPORTS.md. In the recommended items
+// carousel, product 3's name <p> renders the price ("Rs. 1000") instead of
+// "Sleeveless Dress". test.fail() keeps the test running and expects it to fail,
+// so it will start failing (and flag the fix) once the bug is resolved. At that
+// point, change test.fail back to test.
+test.fail("recommended product 3 shows its name", async ({ page }) => {
   await blockThirdParty(page);
   await page.goto("/");
 
@@ -13,6 +18,5 @@ test("recommended product 3 shows its name", async ({ page }) => {
 
   await expect(card).toBeVisible({ timeout: 12_000 });
   await card.hover();
-  //this is relation to BUG-007 - the card shows the price where the name should be
   await expect(card.locator("p")).toHaveText("Sleeveless Dress");
 });
